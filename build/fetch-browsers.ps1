@@ -11,17 +11,20 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $BrowsersDir = Join-Path $RepoRoot "resources\browsers"
 New-Item -ItemType Directory -Force -Path $BrowsersDir | Out-Null
 
-Write-Host "Building FlowProxy.Engine to locate Playwright CLI..."
-dotnet build (Join-Path $RepoRoot "src\FlowProxy.Engine\FlowProxy.Engine.csproj") -c $Configuration
+Write-Host "Building FlowProxy.Cli to locate Playwright CLI and runtime assemblies..."
+dotnet build (Join-Path $RepoRoot "src\FlowProxy.Cli\FlowProxy.Cli.csproj") -c $Configuration -p:CopyLocalLockFileAssemblies=true
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet build FlowProxy.Cli failed with exit code $LASTEXITCODE"
+}
 
-$PlaywrightScript = Join-Path $RepoRoot "src\FlowProxy.Engine\bin\$Configuration\net8.0\playwright.ps1"
+$PlaywrightScript = Join-Path $RepoRoot "src\FlowProxy.Cli\bin\$Configuration\net8.0\playwright.ps1"
 if (-not (Test-Path $PlaywrightScript)) {
     throw "playwright.ps1 not found at $PlaywrightScript"
 }
 
 $env:PLAYWRIGHT_BROWSERS_PATH = $BrowsersDir
 Write-Host "Installing pinned Chromium into $BrowsersDir..."
-& pwsh $PlaywrightScript install chromium
+& pwsh -NoProfile -ExecutionPolicy Bypass -File $PlaywrightScript install chromium
 if ($LASTEXITCODE -ne 0) {
     throw "Playwright browser installation failed with exit code $LASTEXITCODE"
 }
